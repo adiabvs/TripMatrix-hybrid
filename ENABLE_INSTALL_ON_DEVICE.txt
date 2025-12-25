@@ -1,0 +1,38 @@
+═══════════════════════════════════════════════════════════════
+  ENABLE INSTALLATION ON YOUR ANDROID DEVICE
+═══════════════════════════════════════════════════════════════
+
+Your device (G6LF9565DEO7IJX8) is blocking the installation.
+
+STEP 1: Enable "Install via USB"
+─────────────────────────────────
+On your Android device, do ONE of the following:
+
+OPTION A - Most Common:
+1. Go to: Settings → Security
+2. Find: "Install via USB" or "USB installation"
+3. Toggle it ON
+
+OPTION B - Developer Options:
+1. Go to: Settings → Developer options
+2. Find: "Install via USB" or "USB debugging (Security settings)"
+3. Toggle it ON
+
+OPTION C - Special Access:
+1. Go to: Settings → Apps → Special access
+2. Find: "Install unknown apps" or "Install via USB"
+3. Select your USB/ADB option
+4. Toggle it ON
+
+STEP 2: Accept Installation Prompt
+───────────────────────────────────
+When you run the install command, your device will show a prompt.
+Look at your device screen and tap "ALLOW" or "INSTALL"
+
+STEP 3: Try Installing Again
+──────────────────────────────
+After enabling the setting, the installation should work.
+
+═══════════════════════════════════════════════════════════════
+
+

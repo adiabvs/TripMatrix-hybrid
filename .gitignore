@@ -1,0 +1,73 @@
+# OSX
+.DS_Store
+
+# Xcode
+build/
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+xcuserdata
+*.xccheckout
+*.moved-aside
+DerivedData
+*.hmap
+*.ipa
+*.xcuserstate
+project.xcworkspace
+
+# Android/IntelliJ
+build/
+.idea
+.gradle
+local.properties
+*.iml
+*.hprof
+.cxx/
+*.keystore
+!debug.keystore
+
+# node.js
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# fastlane
+**/fastlane/report.xml
+**/fastlane/Preview.html
+**/fastlane/screenshots
+**/fastlane/test_output
+
+# Bundle artifact
+*.jsbundle
+
+# CocoaPods
+/ios/Pods/
+
+# Temporary files
+*.log
+*.tmp
+
+# Environment variables
+.env
+.env.local
+.env.*
+!.env.example
+
+# Note: src/config/api.ts and src/config/google.ts contain configuration
+# but are needed for the app. Consider using environment variables in production.
+
+# Firebase config files (contain API keys)
+android/app/google-services.json
+ios/GoogleService-Info.plist
+
+# Metro
+.metro-health-check*
+
+# Testing
+coverage/
+
