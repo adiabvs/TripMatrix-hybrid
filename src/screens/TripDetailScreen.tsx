@@ -6,6 +6,8 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
+  Dimensions,
+  FlatList,
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import type { RouteProp as NavigationRouteProp } from '@react-navigation/native';
@@ -14,18 +16,21 @@ import type { RootStackParamList } from '@navigation/AppNavigator';
 import type { Trip, TripPlace, TripExpense, TripRoute } from '@types';
 import ApiService from '@services/api/ApiService';
 import LoadingSpinner from '@components/LoadingSpinner';
-import TripMap from '@components/TripMap';
+import HomeMapView from '@components/HomeMapView';
 import { useAuth } from '@contexts/AuthContext';
 import { useTheme } from '@theme';
 import { format } from 'date-fns';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { Image, Alert } from 'react-native';
 
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+const MAP_HEIGHT = SCREEN_HEIGHT * 0.5; // 50% of screen for map
+
 type TripDetailRouteProp = NavigationRouteProp<RootStackParamList, 'TripDetail'>;
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 /**
- * TripDetailScreen - Shows detailed trip information
+ * TripDetailScreen - Shows detailed trip information with map and steps
  */
 export default function TripDetailScreen() {
   const route = useRoute<TripDetailRouteProp>();
@@ -94,14 +99,38 @@ export default function TripDetailScreen() {
     loadTripData();
   };
 
+  const handleDeleteStep = async (placeId: string) => {
+    Alert.alert(
+      'Delete Step',
+      'Are you sure you want to delete this step? This action cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await ApiService.deletePlace(placeId);
+              // Reload trip data to reflect the deletion
+              loadTripData();
+            } catch (error) {
+              console.error('Failed to delete step:', error);
+              Alert.alert('Error', 'Failed to delete step. Please try again.');
+            }
+          },
+        },
+      ]
+    );
+  };
+
   if (loading) {
     return <LoadingSpinner />;
   }
 
   if (!trip) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.errorText}>Trip not found</Text>
+      <View style={[styles.container, { backgroundColor: '#424242' }]}>
+        <Text style={[styles.errorText, { color: '#fff' }]}>Trip not found</Text>
       </View>
     );
   }
@@ -111,595 +140,557 @@ export default function TripDetailScreen() {
   const isValidStartDate = !isNaN(startDate.getTime());
   const endDate = trip.endTime ? new Date(trip.endTime) : null;
   const isValidEndDate = endDate ? !isNaN(endDate.getTime()) : false;
-  const statusColor = trip.status === 'completed' ? colors.success : colors.primary;
+  const statusColor = trip.status === 'completed' ? '#4caf50' : '#ffc107';
   const isCreator = user?.uid === trip.creatorId;
   const canEdit = isCreator || trip.participants?.some((p) => p.uid === user?.uid) || false;
 
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
-      }
-    >
-      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-        <View style={styles.headerTop}>
-          <Text style={[styles.title, { color: colors.text }]}>{trip.title}</Text>
-          {canEdit && (
-            <View style={styles.headerActions}>
-              <TouchableOpacity
-                onPress={() => navigation.navigate('TripSettings', { tripId })}
-                style={styles.settingsButton}
-              >
-                <Icon name="settings" size={24} color={colors.textSecondary} />
-              </TouchableOpacity>
-              {isCreator && (
-                <TouchableOpacity
-                  onPress={() => {
-                    Alert.alert(
-                      'Delete Trip',
-                      `Are you sure you want to delete "${trip.title}"? This action cannot be undone.`,
-                      [
-                        { text: 'Cancel', style: 'cancel' },
-                        {
-                          text: 'Delete',
-                          style: 'destructive',
-                          onPress: async () => {
-                            try {
-                              await ApiService.deleteTrip(tripId);
-                              navigation.goBack();
-                              // Refresh trips list if we're coming from TripsScreen
-                              navigation.navigate('Trips');
-                            } catch (error: any) {
-                              Alert.alert(
-                                'Error',
-                                error.message || 'Failed to delete trip. Please try again.'
-                              );
-                            }
-                          },
-                        },
-                      ]
-                    );
-                  }}
-                  style={styles.deleteButton}
-                >
-                  <Icon name="delete" size={24} color={colors.error} />
-                </TouchableOpacity>
-              )}
+    <View style={[styles.container, { backgroundColor: '#424242' }]}>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+        >
+          <Icon name="arrow-back" size={20} color="#fff" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Trip Details</Text>
+        {isCreator && (
+          <TouchableOpacity
+            style={styles.settingsButton}
+            onPress={() => navigation.navigate('TripSettings', { tripId })}
+          >
+            <Icon name="settings" size={20} color="#fff" />
+          </TouchableOpacity>
+        )}
+        {!isCreator && <View style={{ width: 40 }} />}
+      </View>
+
+      {/* Map Section - 50% of screen */}
+      <View style={[styles.mapContainer, { height: MAP_HEIGHT }]}>
+        <HomeMapView places={places} routes={routes} height={MAP_HEIGHT} />
+      </View>
+
+      {/* Steps Section - Vertical Scroll */}
+      <ScrollView
+        style={styles.stepsContainer}
+        contentContainerStyle={styles.stepsContent}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fff" />
+        }
+      >
+        {/* Trip Info */}
+        <View style={styles.tripInfo}>
+          <Text style={styles.tripTitle}>{trip.title}</Text>
+          <View style={styles.tripMeta}>
+            <View style={[styles.statusBadge, { backgroundColor: statusColor }]}>
+              <Text style={styles.statusText}>
+                {trip.status === 'completed' ? 'Completed' : 'Active'}
+              </Text>
             </View>
+            {isValidStartDate && (
+              <Text style={styles.tripDate}>
+                {format(startDate, 'MMM dd, yyyy')}
+              </Text>
+            )}
+          </View>
+          {trip.description && (
+            <Text style={styles.tripDescription}>{trip.description}</Text>
           )}
         </View>
-        <View style={styles.headerBottom}>
-          <View style={[styles.statusBadge, { backgroundColor: statusColor }]}>
-            <Text style={styles.statusText}>
-              {trip.status === 'completed' ? 'Completed' : 'Active'}
-            </Text>
-          </View>
-          {canEdit && (
-            <TouchableOpacity
-              style={[styles.addStepButton, { backgroundColor: colors.primary }]}
-              onPress={() => {
-                if (!user) {
-                  Alert.alert(
-                    'Sign In Required',
-                    'You need to sign in to add steps to a trip.',
-                    [
-                      { text: 'Cancel', style: 'cancel' },
-                      { text: 'Sign In', onPress: () => navigation.navigate('Auth') },
-                    ]
-                  );
-                } else {
-                  navigation.navigate('AddPlace', { tripId });
-                }
-              }}
-            >
-              <Icon name="add" size={20} color="#fff" />
-              <Text style={styles.addStepButtonText}>Add Step</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
 
-      {trip.description && (
-        <View style={[styles.section, { backgroundColor: colors.surface }]}>
-          <Text style={[styles.description, { color: colors.textSecondary }]}>{trip.description}</Text>
-        </View>
-      )}
-
-      <View style={[styles.section, { backgroundColor: colors.surface }]}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Trip Details</Text>
-        <View style={styles.detailRow}>
-          <Icon name="calendar-today" size={20} color={colors.textSecondary} />
-          <Text style={[styles.detailText, { color: colors.textSecondary }]}>
-            Started: {isValidStartDate ? format(startDate, 'MMM dd, yyyy') : 'Date TBD'}
-          </Text>
-        </View>
-        {trip.totalDistance && (
-          <View style={styles.detailRow}>
-            <Icon name="straighten" size={20} color={colors.textSecondary} />
-            <Text style={[styles.detailText, { color: colors.textSecondary }]}>
-              Distance: {(trip.totalDistance / 1000).toFixed(2)} km
-            </Text>
-          </View>
-        )}
-        {trip.totalExpense && (
-          <View style={styles.detailRow}>
-            <Icon name="attach-money" size={20} color={colors.textSecondary} />
-            <Text style={[styles.detailText, { color: colors.textSecondary }]}>
-              Total Expense: ${trip.totalExpense.toFixed(2)}
-            </Text>
-          </View>
-        )}
-      </View>
-
-      {/* Map Section */}
-      {places.length > 0 && (
-        <View style={[styles.section, { backgroundColor: colors.surface }]}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Route Map</Text>
-          <TripMap routes={routes} places={places} height={300} />
-        </View>
-      )}
-
-      {/* Places Section - Polarsteps Timeline Style */}
-      {places.length > 0 && (
-        <View style={[styles.section, { backgroundColor: colors.background }]}>
-          <View style={[styles.sectionHeader, { borderBottomColor: colors.border }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Steps</Text>
-            <Text style={[styles.stepCount, { color: colors.textSecondary }]}>{places.length} steps</Text>
-          </View>
-          {places.map((place, index) => {
-            // Get expenses for this place
-            const placeExpenses = expenses.filter(
-              (exp) => exp.placeId === place.placeId
-            );
-            const totalExpense = placeExpenses.reduce(
-              (sum, exp) => sum + exp.amount,
-              0
-            );
-
-            const visitedDate = new Date(place.visitedAt);
-            const isValidDate = !isNaN(visitedDate.getTime());
-            const isLast = index === places.length - 1;
-
-            return (
-              <View key={place.placeId} style={styles.timelineItem}>
-                {/* Timeline line */}
-                {!isLast && <View style={[styles.timelineLine, { backgroundColor: colors.border }]} />}
-                
-                {/* Timeline dot */}
-                <View style={[styles.timelineDot, { backgroundColor: colors.primary }]}>
-                  <View style={[styles.timelineDotInner, { backgroundColor: colors.primary }]} />
-                </View>
-
-                {/* Step content */}
-                <View style={[styles.stepContent, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  {/* Date header */}
-                  {isValidDate && (
-                    <Text style={[styles.stepDate, { color: colors.textSecondary }]}>
-                      {format(visitedDate, 'MMM dd, yyyy • HH:mm')}
-                    </Text>
+        {/* Steps List - Horizontal */}
+        {places.length > 0 ? (
+          <FlatList
+            data={places}
+            keyExtractor={(item) => item.placeId}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.stepsList}
+            ListHeaderComponent={
+              canEdit ? (
+                <View style={styles.headerAddButtonContainer}>
+                  <TouchableOpacity
+                    style={styles.addStepButton}
+                    onPress={() => {
+                      if (!user) {
+                        Alert.alert(
+                          'Sign In Required',
+                          'You need to sign in to add steps to a trip.',
+                          [
+                            { text: 'Cancel', style: 'cancel' },
+                            { text: 'Sign In', onPress: () => navigation.navigate('Auth') },
+                          ]
+                        );
+                      } else {
+                        navigation.navigate('AddPlace', { tripId });
+                      }
+                    }}
+                  >
+                    <View style={styles.addStepIconContainer}>
+                      <Icon name="add" size={20} color="#fff" />
+                    </View>
+                  </TouchableOpacity>
+                  {places.length > 0 && (
+                    <View style={styles.connectorLine}>
+                      <View style={styles.dashDot} />
+                      <View style={styles.dashDot} />
+                      <View style={styles.dashDot} />
+                      <View style={styles.dashDot} />
+                    </View>
                   )}
-                  
-                  {/* Step name */}
-                  <Text style={[styles.stepName, { color: colors.text }]}>{place.name}</Text>
-                  
-                  {/* Images - Polarsteps style large images */}
-                  {place.imageMetadata && place.imageMetadata.length > 0 && (
-                    <View style={styles.stepImages}>
-                      {place.imageMetadata.length === 1 ? (
-                        <Image
-                          source={{ uri: place.imageMetadata[0].url }}
-                          style={styles.stepImageSingle}
-                        />
-                      ) : (
-                        <View style={styles.stepImagesGrid}>
-                          {place.imageMetadata.slice(0, 4).map((img, imgIndex) => (
+                </View>
+              ) : null
+            }
+            renderItem={({ item: place, index }) => {
+              const visitedDate = new Date(place.visitedAt);
+              const isValidDate = !isNaN(visitedDate.getTime());
+              const isLast = index === places.length - 1;
+
+              return (
+                <View style={styles.stepWithAddButton}>
+                  <View style={styles.stepCardWrapper}>
+                    <TouchableOpacity
+                      style={styles.stepCard}
+                      onPress={() => navigation.navigate('PlaceDetail', { tripId, placeId: place.placeId })}
+                    >
+                    {/* Step content */}
+                    <View style={styles.stepContent}>
+                      {/* Images - Poker Card Style (Top 50%) */}
+                      {place.imageMetadata && place.imageMetadata.length > 0 ? (
+                        <View style={styles.pokerCardsContainer}>
+                          {place.imageMetadata.slice(0, 3).map((img, imgIndex) => (
                             <Image
                               key={imgIndex}
                               source={{ uri: img.url }}
-                              style={styles.stepImageGrid}
+                              style={[
+                                styles.pokerCard,
+                                {
+                                  zIndex: place.imageMetadata.length - imgIndex,
+                                  transform: [
+                                    { translateX: imgIndex * 3 },
+                                    { translateY: imgIndex * -2 },
+                                  ],
+                                },
+                              ]}
                             />
                           ))}
-                          {place.imageMetadata.length > 4 && (
-                            <View style={[styles.moreImagesOverlay, styles.stepImageGrid]}>
-                              <Text style={styles.moreImagesText}>
-                                +{place.imageMetadata.length - 4}
-                              </Text>
+                          {place.imageMetadata.length > 3 && (
+                            <View
+                              style={[
+                                styles.pokerCard,
+                                styles.pokerCardOverlay,
+                                {
+                                  zIndex: 0,
+                                  transform: [
+                                    { translateX: 3 * 3 },
+                                    { translateY: 3 * -2 },
+                                  ],
+                                },
+                              ]}
+                            >
+                              <Text style={styles.pokerCardCount}>+{place.imageMetadata.length - 3}</Text>
                             </View>
                           )}
                         </View>
-                      )}
-                    </View>
-                  )}
-                  
-                  {/* Comment */}
-                  {place.comment && (
-                    <Text style={[styles.stepComment, { color: colors.textSecondary }]}>
-                      {place.comment}
-                    </Text>
-                  )}
-                  
-                  {/* Rating and mode of travel */}
-                  <View style={styles.stepMeta}>
-                    {place.rating && (
-                      <View style={styles.stepMetaItem}>
-                        <Icon name="star" size={16} color={colors.warning} />
-                        <Text style={[styles.stepMetaText, { color: colors.textSecondary }]}>
-                          {place.rating}/5
-                        </Text>
-                      </View>
-                    )}
-                    {place.modeOfTravel && (
-                      <View style={styles.stepMetaItem}>
-                        <Icon name="directions" size={16} color={colors.textSecondary} />
-                        <Text style={[styles.stepMetaText, { color: colors.textSecondary }]}>
-                          {place.modeOfTravel}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                
-                  {/* Expenses for this place */}
-                  {placeExpenses.length > 0 && (
-                    <View style={[styles.stepExpenses, { backgroundColor: colors.background }]}>
-                      <Text style={[styles.stepExpensesTitle, { color: colors.text }]}>
-                        Expenses ({placeExpenses.length})
-                      </Text>
-                      {placeExpenses.map((expense) => (
-                        <View key={expense.expenseId} style={[styles.stepExpenseItem, { borderBottomColor: colors.border }]}>
-                          <View style={styles.expenseHeader}>
-                            <Text style={[styles.expenseAmount, { color: colors.text }]}>
-                              {expense.currency} {expense.amount.toFixed(2)}
-                            </Text>
-                            <Text style={[styles.expensePaidBy, { color: colors.textSecondary }]}>Paid by: {expense.paidBy}</Text>
-                          </View>
-                          {expense.description && (
-                            <Text style={[styles.expenseDescription, { color: colors.textSecondary }]}>{expense.description}</Text>
-                          )}
+                      ) : (
+                        <View style={styles.stepImagePlaceholder}>
+                          <Icon name="location-on" size={20} color="#616161" />
                         </View>
-                      ))}
-                      {totalExpense > 0 && (
-                        <Text style={[styles.stepTotalExpense, { color: colors.text }]}>
-                          Total: {placeExpenses[0]?.currency || 'USD'} {totalExpense.toFixed(2)}
-                        </Text>
                       )}
+                      
+                      {/* Step name */}
+                      <Text style={styles.stepName} numberOfLines={1} ellipsizeMode="tail">
+                        {place.name}
+                      </Text>
+                      
+                      {/* Date and Rating in same row if both exist */}
+                      <View style={styles.stepFooter}>
+                        {isValidDate && (
+                          <Text style={styles.stepDate} numberOfLines={1}>
+                            {format(visitedDate, 'MMM dd')}
+                          </Text>
+                        )}
+                        {place.rating && (
+                          <View style={styles.stepMeta}>
+                            <Icon name="star" size={8} color="#ffc107" />
+                            <Text style={styles.stepMetaText}>
+                              {place.rating}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
                     </View>
+                  </TouchableOpacity>
+                  
+                  {/* Delete Button */}
+                  {canEdit && (
+                    <TouchableOpacity
+                      style={styles.deleteStepButton}
+                      onPress={() => handleDeleteStep(place.placeId)}
+                    >
+                      <Icon name="delete" size={16} color="#fff" />
+                    </TouchableOpacity>
+                  )}
+                  </View>
+                  
+                  {/* Dotted line connector and Add Step Button */}
+                  {!isLast ? (
+                    <>
+                      <View style={styles.connectorLine}>
+                        <View style={styles.dashDot} />
+                        <View style={styles.dashDot} />
+                        <View style={styles.dashDot} />
+                        <View style={styles.dashDot} />
+                      </View>
+                      
+                      {/* Add Step Button - Vertically Centered */}
+                      {canEdit && (
+                        <TouchableOpacity
+                          style={styles.addStepButton}
+                          onPress={() => {
+                            if (!user) {
+                              Alert.alert(
+                                'Sign In Required',
+                                'You need to sign in to add steps to a trip.',
+                                [
+                                  { text: 'Cancel', style: 'cancel' },
+                                  { text: 'Sign In', onPress: () => navigation.navigate('Auth') },
+                                ]
+                              );
+                            } else {
+                              navigation.navigate('AddPlace', { tripId, afterPlaceId: place.placeId });
+                            }
+                          }}
+                        >
+                          <View style={styles.addStepIconContainer}>
+                            <Icon name="add" size={20} color="#fff" />
+                          </View>
+                        </TouchableOpacity>
+                      )}
+                      
+                      <View style={styles.connectorLine}>
+                        <View style={styles.dashDot} />
+                        <View style={styles.dashDot} />
+                        <View style={styles.dashDot} />
+                        <View style={styles.dashDot} />
+                      </View>
+                    </>
+                  ) : (
+                    // Last step - show + button after it
+                    canEdit && (
+                      <>
+                        <View style={styles.connectorLine}>
+                          <View style={styles.dashDot} />
+                          <View style={styles.dashDot} />
+                          <View style={styles.dashDot} />
+                          <View style={styles.dashDot} />
+                        </View>
+                        <TouchableOpacity
+                          style={styles.addStepButton}
+                          onPress={() => {
+                            if (!user) {
+                              Alert.alert(
+                                'Sign In Required',
+                                'You need to sign in to add steps to a trip.',
+                                [
+                                  { text: 'Cancel', style: 'cancel' },
+                                  { text: 'Sign In', onPress: () => navigation.navigate('Auth') },
+                                ]
+                              );
+                            } else {
+                              navigation.navigate('AddPlace', { tripId, afterPlaceId: place.placeId });
+                            }
+                          }}
+                        >
+                          <View style={styles.addStepIconContainer}>
+                            <Icon name="add" size={20} color="#fff" />
+                          </View>
+                        </TouchableOpacity>
+                      </>
+                    )
                   )}
                 </View>
-              </View>
-            );
-          })}
-        </View>
-      )}
-
-      {/* General expenses (not associated with a place) */}
-      {expenses.filter((exp) => !exp.placeId).length > 0 && (
-        <View style={[styles.section, { backgroundColor: colors.surface }]}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>General Expenses ({expenses.filter((exp) => !exp.placeId).length})</Text>
-          {expenses
-            .filter((exp) => !exp.placeId)
-            .map((expense) => (
-              <View key={expense.expenseId} style={[styles.expenseItem, { borderBottomColor: colors.border }]}>
-                <View style={styles.expenseHeader}>
-                  <Text style={[styles.expenseAmount, { color: colors.text }]}>
-                    {expense.currency} {expense.amount.toFixed(2)}
-                  </Text>
-                  <Text style={[styles.expensePaidBy, { color: colors.textSecondary }]}>Paid by: {expense.paidBy}</Text>
+              );
+            }}
+            ListFooterComponent={
+              canEdit && places.length === 0 ? null : undefined
+            }
+          />
+        ) : (
+          <View style={styles.emptyState}>
+            {canEdit ? (
+              <TouchableOpacity
+                style={styles.addStepButton}
+                onPress={() => {
+                  if (!user) {
+                    Alert.alert(
+                      'Sign In Required',
+                      'You need to sign in to add steps to a trip.',
+                      [
+                        { text: 'Cancel', style: 'cancel' },
+                        { text: 'Sign In', onPress: () => navigation.navigate('Auth') },
+                      ]
+                    );
+                  } else {
+                    navigation.navigate('AddPlace', { tripId });
+                  }
+                }}
+              >
+                <View style={styles.addStepIconContainer}>
+                  <Icon name="add" size={24} color="#fff" />
                 </View>
-                {expense.description && (
-                  <Text style={[styles.expenseDescription, { color: colors.textSecondary }]}>{expense.description}</Text>
-                )}
-              </View>
-            ))}
-        </View>
-      )}
-    </ScrollView>
+              </TouchableOpacity>
+            ) : (
+              <>
+                <Icon name="location-off" size={48} color="#757575" />
+                <Text style={styles.emptyStateText}>No steps yet</Text>
+                <Text style={styles.emptyStateSubtext}>
+                  This trip has no steps yet
+                </Text>
+              </>
+            )}
+          </View>
+        )}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#424242',
   },
   header: {
-    padding: 16,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
-  },
-  headerTop: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
+    backgroundColor: '#424242',
   },
-  headerBottom: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  backButton: {
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
   },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  headerTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#fff',
   },
   settingsButton: {
-    padding: 4,
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  deleteButton: {
-    padding: 4,
+  mapContainer: {
+    width: '100%',
+    backgroundColor: '#424242',
   },
-  actionButtons: {
-    flexDirection: 'row',
-    gap: 8,
-    flexWrap: 'wrap',
+  stepsContainer: {
+    flex: 1,
+    backgroundColor: '#424242',
   },
-  addStepButton: {
+  stepsContent: {
+    padding: 16,
+    paddingBottom: 32,
+  },
+  tripInfo: {
+    marginBottom: 16,
+  },
+  tripTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#fff',
+    marginBottom: 8,
+  },
+  tripMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-    gap: 6,
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-  },
-  addStepButtonText: {
-    fontSize: 14,
-    color: '#fff',
-    fontWeight: '600',
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '600',
-    color: '#212121',
-    flex: 1,
+    gap: 12,
+    marginBottom: 8,
   },
   statusBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
   },
   statusText: {
     color: '#fff',
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: '600',
   },
-  section: {
-    padding: 16,
-    marginTop: 8,
+  tripDate: {
+    fontSize: 11,
+    color: '#9e9e9e',
   },
-  sectionHeader: {
+  tripDescription: {
+    fontSize: 12,
+    color: '#bdbdbd',
+    lineHeight: 16,
+  },
+  headerAddButtonContainer: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingBottom: 12,
-    marginBottom: 16,
-    borderBottomWidth: 1,
+    height: 140,
+    marginRight: 0,
   },
-  sectionTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-  },
-  stepCount: {
-    fontSize: 14,
-    fontWeight: '400',
-  },
-  timelineItem: {
+  stepWithAddButton: {
     flexDirection: 'row',
-    marginBottom: 24,
+    alignItems: 'center',
+    gap: 0,
+  },
+  addStepButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#000000',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginHorizontal: 4,
+  },
+  addStepIconContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  connectorLine: {
+    width: 20,
+    height: 2,
+    marginHorizontal: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dashDot: {
+    width: 3,
+    height: 2,
+    backgroundColor: '#9e9e9e',
+    borderRadius: 1,
+  },
+  stepsList: {
+    paddingHorizontal: 16,
+    gap: 0,
+  },
+  stepCardWrapper: {
     position: 'relative',
   },
-  timelineLine: {
-    position: 'absolute',
-    left: 11,
-    top: 24,
-    width: 2,
-    height: '100%',
+  stepCard: {
+    marginRight: 0,
   },
-  timelineDot: {
+  deleteStepButton: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
     width: 24,
     height: 24,
     borderRadius: 12,
-    marginRight: 16,
+    backgroundColor: 'rgba(244, 67, 54, 0.9)',
     justifyContent: 'center',
     alignItems: 'center',
-    zIndex: 1,
-  },
-  timelineDotInner: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+    zIndex: 10,
   },
   stepContent: {
-    flex: 1,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    marginBottom: 8,
+    width: 160,
+    height: 140,
+    borderRadius: 8,
+    backgroundColor: '#616161',
+    overflow: 'hidden',
   },
-  stepDate: {
-    fontSize: 12,
-    fontWeight: '500',
+  pokerCardsContainer: {
+    width: '100%',
+    height: 70, // 50% of 140px tile height
+    position: 'relative',
     marginBottom: 4,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+  },
+  pokerCard: {
+    position: 'absolute',
+    width: '100%',
+    height: 70, // 50% of 140px tile height
+    borderRadius: 6,
+    resizeMode: 'cover',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+    left: 0,
+    top: 0,
+  },
+  pokerCardOverlay: {
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  pokerCardCount: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  stepImagePlaceholder: {
+    backgroundColor: '#757575',
+    justifyContent: 'center',
+    alignItems: 'center',
+    height: 60, // 50% of 120px tile height
+    borderRadius: 6,
+    marginBottom: 4,
   },
   stepName: {
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: 12,
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#fff',
+    paddingHorizontal: 6,
+    paddingTop: 4,
+    paddingBottom: 2,
+    minHeight: 14,
   },
-  stepImages: {
-    marginBottom: 12,
-  },
-  stepImageSingle: {
-    width: '100%',
-    height: 300,
-    borderRadius: 12,
-    resizeMode: 'cover',
-  },
-  stepImagesGrid: {
+  stepFooter: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 4,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 6,
+    paddingBottom: 4,
+    minHeight: 14,
   },
-  stepImageGrid: {
-    width: '48%',
-    height: 150,
-    borderRadius: 8,
-    resizeMode: 'cover',
-  },
-  stepComment: {
-    fontSize: 15,
-    lineHeight: 22,
-    marginBottom: 12,
+  stepDate: {
+    fontSize: 8,
+    fontWeight: '400',
+    color: '#9e9e9e',
+    flex: 1,
   },
   stepMeta: {
     flexDirection: 'row',
-    gap: 16,
-    marginTop: 8,
-  },
-  stepMetaItem: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 2,
   },
   stepMetaText: {
-    fontSize: 13,
+    fontSize: 8,
     fontWeight: '500',
+    color: '#9e9e9e',
   },
-  description: {
-    fontSize: 16,
-    color: '#757575',
-    lineHeight: 24,
-  },
-  detailRow: {
-    flexDirection: 'row',
+  emptyState: {
     alignItems: 'center',
-    marginBottom: 8,
-    gap: 8,
-  },
-  detailText: {
-    fontSize: 14,
-    color: '#757575',
-  },
-  stepExpenses: {
-    marginTop: 12,
-    padding: 12,
-    borderRadius: 12,
-  },
-  stepExpensesTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-  stepExpenseItem: {
-    paddingBottom: 8,
-    marginBottom: 8,
-    borderBottomWidth: 1,
-  },
-  stepTotalExpense: {
-    fontSize: 15,
-    fontWeight: '600',
-    marginTop: 8,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#e0e0e0',
-  },
-  moreImagesOverlay: {
-    width: 80,
-    height: 80,
-    borderRadius: 8,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
-    alignItems: 'center',
+    paddingVertical: 48,
   },
-  moreImagesText: {
-    color: '#fff',
+  emptyStateText: {
     fontSize: 14,
     fontWeight: '600',
+    color: '#9e9e9e',
+    marginTop: 16,
+    marginBottom: 8,
   },
-  addExpenseButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#1976d2',
-    gap: 4,
-    marginTop: 8,
-  },
-  addExpenseText: {
-    fontSize: 12,
-    color: '#1976d2',
-    fontWeight: '600',
-  },
-  expenseItem: {
-    marginBottom: 12,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-  },
-  expenseHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  expenseAmount: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  expensePaidBy: {
+  emptyStateSubtext: {
     fontSize: 12,
     color: '#757575',
-  },
-  expenseDescription: {
-    fontSize: 14,
-    color: '#757575',
+    textAlign: 'center',
+    paddingHorizontal: 32,
   },
   errorText: {
     fontSize: 16,
-    color: '#d32f2f',
+    color: '#fff',
     textAlign: 'center',
     marginTop: 40,
   },
-  placeExpensesContainer: {
-    marginTop: 12,
-    padding: 12,
-    backgroundColor: '#f9f9f9',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-  },
-  placeExpensesTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#212121',
-    marginBottom: 8,
-  },
-  placeExpenseItem: {
-    marginBottom: 8,
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
-  },
-  placeTotalExpense: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1976d2',
-    marginTop: 8,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#e0e0e0',
-  },
 });
-

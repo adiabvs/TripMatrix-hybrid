@@ -547,7 +547,7 @@ class ApiService {
       });
     } catch (error) {
       // If request fails, return local places
-      console.error('Failed to fetch places from server, using local places:', error);
+      // Silently use local places if server fetch fails
       return localPlaces.sort((a, b) => {
         const aTime = new Date(a.visitedAt).getTime();
         const bTime = new Date(b.visitedAt).getTime();

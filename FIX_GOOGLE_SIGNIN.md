@@ -50,3 +50,4 @@ cd android
 Then add it to Firebase Console → Project Settings → Your apps → Android app → Add fingerprint
 
 
+

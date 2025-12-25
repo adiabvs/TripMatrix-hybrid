@@ -96,3 +96,4 @@ Once installed, the app will:
 → Make sure Metro bundler is running: `npm start`
 
 
+

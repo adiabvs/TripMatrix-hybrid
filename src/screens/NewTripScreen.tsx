@@ -198,7 +198,7 @@ export default function NewTripScreen() {
   };
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: colors.background }]}>
+    <ScrollView style={[styles.container, { backgroundColor: '#424242' }]}>
       <View style={styles.form}>
         {/* Header */}
         <View style={styles.header}>

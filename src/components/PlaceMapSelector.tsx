@@ -1,123 +1,65 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, TextInput, TouchableOpacity, StyleSheet, Alert, Text, ActivityIndicator, Platform, Linking } from 'react-native';
+import { View, StyleSheet, Alert, Text, Platform, Linking, ActivityIndicator } from 'react-native';
 import { WebView } from 'react-native-webview';
 import Geolocation from '@react-native-community/geolocation';
 import { PermissionsAndroid } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
-import API_URL from '@config/api';
 
 interface PlaceMapSelectorProps {
   onLocationSelect: (coords: { lat: number; lng: number }, name?: string) => void;
   initialCoords?: { lat: number; lng: number };
   height?: number;
+  onGetCurrentLocation?: () => void;
+  placeName?: string;
 }
 
 export default function PlaceMapSelector({
   onLocationSelect,
   initialCoords,
   height = 300,
+  placeName,
 }: PlaceMapSelectorProps) {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isSearching, setIsSearching] = useState(false);
   const [selectedCoords, setSelectedCoords] = useState<{ lat: number; lng: number } | null>(
     initialCoords || null
   );
   const [mapError, setMapError] = useState(false);
-  const [gpsLoading, setGpsLoading] = useState(false);
-  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [locationLoading, setLocationLoading] = useState(false);
   const webViewRef = useRef<WebView>(null);
 
-  useEffect(() => {
-    if (initialCoords && webViewRef.current) {
-      setSelectedCoords(initialCoords);
-      updateMapCenter(initialCoords.lat, initialCoords.lng);
-    }
-  }, [initialCoords]);
-
-  const updateMapCenter = (lat: number, lng: number) => {
-    if (webViewRef.current) {
-      webViewRef.current.injectJavaScript(`
-        map.setView([${lat}, ${lng}], 13);
-        marker.setLatLng([${lat}, ${lng}]);
-      `);
-    }
-  };
-
-  const handleMapMessage = (event: any) => {
-    try {
-      const data = JSON.parse(event.nativeEvent.data);
-      if (data.type === 'mapClick') {
-        const coords = { lat: data.lat, lng: data.lng };
-        setSelectedCoords(coords);
-        onLocationSelect(coords);
-      }
-    } catch (error) {
-      console.error('Error parsing map message:', error);
-    }
-  };
-
-  const handleSearch = async () => {
-    if (!searchQuery.trim()) return;
-
-    setIsSearching(true);
-    try {
-      const response = await fetch(
-        `${API_URL}/api/geocoding/search?q=${encodeURIComponent(searchQuery)}&limit=5`
-      );
-      const data = await response.json();
-
-      if (data.success && data.data && data.data.length > 0) {
-        const result = data.data[0];
-        const lat = parseFloat(result.lat);
-        const lng = parseFloat(result.lon);
-        const coords = { lat, lng };
-        setSelectedCoords(coords);
-        onLocationSelect(coords, result.display_name);
-        updateMapCenter(lat, lng);
-      } else {
-        Alert.alert('No results', 'No places found for your search');
-      }
-    } catch (error) {
-      console.error('Search error:', error);
-      Alert.alert('Error', 'Failed to search for places');
-    } finally {
-      setIsSearching(false);
-    }
-  };
-
-  const requestLocationPermission = async (): Promise<boolean> => {
+  const handleGetGPSLocation = async (silent = true) => {
+    // Check if permission is already granted
+    let hasPermission = false;
     if (Platform.OS === 'android') {
       try {
-        const granted = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-          {
-            title: 'Location Permission',
-            message: 'TripMatrix needs access to your location to automatically detect where you are.',
-            buttonNeutral: 'Ask Me Later',
-            buttonNegative: 'Cancel',
-            buttonPositive: 'OK',
-          }
+        const checkResult = await PermissionsAndroid.check(
+          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
         );
-        return granted === PermissionsAndroid.RESULTS.GRANTED;
+        if (checkResult) {
+          hasPermission = true;
+        } else {
+          // Request permission
+          const granted = await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+            {
+              title: 'Location Permission',
+              message: 'TripMatrix needs access to your location to show your current position on the map.',
+              buttonNeutral: 'Ask Me Later',
+              buttonNegative: 'Cancel',
+              buttonPositive: 'OK',
+            }
+          );
+          hasPermission = granted === PermissionsAndroid.RESULTS.GRANTED;
+        }
       } catch (err) {
-        console.warn('Permission request error:', err);
-        return false;
+        console.warn('Permission check/request error:', err);
+        hasPermission = false;
       }
-    }
-    // iOS permissions are handled automatically via Info.plist
-    return true;
-  };
-
-  const handleGetGPSLocation = async (silent = false) => {
-    if (!silent) {
-      setGpsLoading(true);
-      setGpsError(null);
+    } else {
+      // iOS permissions are handled automatically via Info.plist
+      hasPermission = true;
     }
 
-    // Request permission first
-    const hasPermission = await requestLocationPermission();
     if (!hasPermission) {
-      setGpsLoading(false);
       if (!silent) {
         Alert.alert(
           'Location Permission Required',
@@ -140,133 +82,156 @@ export default function PlaceMapSelector({
       return;
     }
 
+    setLocationLoading(true);
     Geolocation.getCurrentPosition(
       (position) => {
-        const { latitude, longitude } = position.coords;
-        const coords = { lat: latitude, lng: longitude };
-        setSelectedCoords(coords);
-        onLocationSelect(coords, 'Current Location');
-        updateMapCenter(latitude, longitude);
-        setGpsLoading(false);
-        setGpsError(null);
+        setLocationLoading(false);
+        if (position && position.coords) {
+          const { latitude, longitude } = position.coords;
+          const coords = { lat: latitude, lng: longitude };
+          setSelectedCoords(coords);
+          // Only call onLocationSelect if we have valid coordinates
+          if (!isNaN(latitude) && !isNaN(longitude)) {
+            onLocationSelect(coords, 'Current Location');
+            updateMapCenter(latitude, longitude);
+          }
+        }
       },
       (error) => {
-        console.error('GPS error:', error);
-        setGpsLoading(false);
-        
-        let errorMessage = 'Failed to get your location.';
-        if (error.code === 1) {
-          // PERMISSION_DENIED
-          errorMessage = 'Location permission denied. Please enable it in settings.';
-        } else if (error.code === 2) {
-          // POSITION_UNAVAILABLE
-          errorMessage = 'Location unavailable. Please try again or select location manually.';
-        } else if (error.code === 3) {
-          // TIMEOUT
-          errorMessage = 'Location request timed out. Please try again or select location manually.';
-        }
-
-        setGpsError(errorMessage);
-        
-        if (!silent) {
-          Alert.alert(
-            'Location Error',
-            errorMessage,
-            [
-              { text: 'OK', style: 'default' },
-              {
-                text: 'Open Settings',
-                onPress: () => {
-                  if (Platform.OS === 'android') {
-                    Linking.openSettings();
-                  } else {
-                    Linking.openURL('app-settings:');
-                  }
-                },
-              },
-            ]
+        // Completely silent - don't log or show errors
+        // Handle different error codes silently
+        if (error.code === 1) { // PERMISSION_DENIED
+          setLocationLoading(false);
+          // Permission was denied - user can still use map
+          return;
+        } else if (error.code === 3) { // TIMEOUT
+          // Silently try with less accuracy
+          Geolocation.getCurrentPosition(
+            (position) => {
+              setLocationLoading(false);
+              if (position && position.coords) {
+                const { latitude, longitude } = position.coords;
+                const coords = { lat: latitude, lng: longitude };
+                setSelectedCoords(coords);
+                // Only call onLocationSelect if we successfully got location
+                if (!isNaN(latitude) && !isNaN(longitude)) {
+                  onLocationSelect(coords, 'Current Location');
+                  updateMapCenter(latitude, longitude);
+                }
+              }
+            },
+            () => {
+              setLocationLoading(false);
+              // Silently fail - user can still tap on map
+            },
+            {
+              enableHighAccuracy: false, // Try with less accuracy
+              timeout: 20000,
+              maximumAge: 60000 // Accept older cached location
+            }
           );
+        } else {
+          setLocationLoading(false);
         }
+        // For all errors, silently fail - user can still tap on map
       },
       { 
         enableHighAccuracy: true, 
-        timeout: 15000, // Increased timeout
-        maximumAge: 10000 // Use cached location if available
+        timeout: 20000, // Increased timeout
+        maximumAge: 30000 // Accept cached location up to 30 seconds old
       }
     );
   };
 
-  const html = generateMapHTML(selectedCoords);
+  useEffect(() => {
+    if (initialCoords && webViewRef.current) {
+      setSelectedCoords(initialCoords);
+      updateMapCenter(initialCoords.lat, initialCoords.lng);
+    } else {
+      // Auto-get current location if no initial coords
+      handleGetGPSLocation(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialCoords]);
+
+  // Update map marker popup when placeName changes
+  useEffect(() => {
+    if (selectedCoords && placeName && webViewRef.current) {
+      webViewRef.current.injectJavaScript(`
+        if (marker) {
+          marker.bindPopup('<b>${placeName.replace(/'/g, "\\'")}</b>', { closeButton: false, className: 'custom-popup', autoClose: false, closeOnClick: false }).openPopup();
+        }
+        true;
+      `);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placeName, selectedCoords]);
+
+  const updateMapCenter = (lat: number, lng: number) => {
+    if (webViewRef.current) {
+      webViewRef.current.injectJavaScript(`
+        map.setView([${lat}, ${lng}], 13);
+        marker.setLatLng([${lat}, ${lng}]);
+      `);
+    }
+  };
+
+  const handleMapMessage = (event: any) => {
+    try {
+      const data = JSON.parse(event.nativeEvent.data);
+      if (data.type === 'mapClick') {
+        const coords = { lat: data.lat, lng: data.lng };
+        setSelectedCoords(coords);
+        // Pass undefined for name so parent can reverse geocode
+        onLocationSelect(coords, undefined);
+      }
+    } catch (error) {
+      console.error('Error parsing map message:', error);
+    }
+  };
+
+
+
+  const html = generateMapHTML(selectedCoords, placeName);
 
   return (
     <View style={styles.container}>
-      <View style={styles.searchContainer}>
-        <TextInput
-          style={styles.searchInput}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholder="Search for a place..."
-          onSubmitEditing={handleSearch}
-          returnKeyType="search"
-        />
-        <TouchableOpacity
-          style={styles.searchButton}
-          onPress={handleSearch}
-          disabled={isSearching || !searchQuery.trim()}
-        >
-          {isSearching ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <Icon name="search" size={20} color="#fff" />
-          )}
-        </TouchableOpacity>
-      </View>
-      <TouchableOpacity 
-        style={[styles.gpsButton, gpsLoading && styles.gpsButtonLoading]} 
-        onPress={() => handleGetGPSLocation(false)}
-        disabled={gpsLoading}
-      >
-        {gpsLoading ? (
-          <ActivityIndicator size="small" color="#fff" />
-        ) : (
-          <Icon name="my-location" size={20} color="#fff" />
-        )}
-        <Text style={styles.gpsButtonText}>
-          {gpsLoading ? 'Getting Location...' : 'Use GPS'}
-        </Text>
-      </TouchableOpacity>
-      {gpsError && !gpsLoading && (
-        <Text style={styles.gpsErrorText}>{gpsError}</Text>
-      )}
       {mapError ? (
         <View style={[styles.mapErrorContainer, { height }]}>
           <Icon name="error-outline" size={48} color="#9e9e9e" />
           <Text style={styles.mapErrorText}>Map unavailable</Text>
           <Text style={styles.mapErrorSubtext}>
-            Please enter coordinates manually or use search
+            Please enter coordinates manually
           </Text>
         </View>
       ) : (
-        <WebView
-          ref={webViewRef}
-          source={{ html }}
-          style={[styles.map, { height }]}
-          onMessage={handleMapMessage}
-          onError={() => setMapError(true)}
-          javaScriptEnabled={true}
-          domStorageEnabled={true}
-          startInLoadingState={true}
-          scalesPageToFit={true}
-        />
-      )}
-      {!mapError && (
-        <Text style={styles.hint}>💡 Tap on the map to set location, search, or use GPS</Text>
+        <>
+          <WebView
+            ref={webViewRef}
+            source={{ html }}
+            style={[styles.map, { height }]}
+            onMessage={handleMapMessage}
+            onError={() => setMapError(true)}
+            javaScriptEnabled={true}
+            domStorageEnabled={true}
+            startInLoadingState={true}
+            scalesPageToFit={true}
+          />
+          {locationLoading && (
+            <View style={styles.locationLoadingOverlay}>
+              <View style={styles.locationLoadingContainer}>
+                <ActivityIndicator size="large" color="#1976d2" />
+                <Text style={styles.locationLoadingText}>Getting location...</Text>
+              </View>
+            </View>
+          )}
+        </>
       )}
     </View>
   );
 }
 
-function generateMapHTML(selectedCoords: { lat: number; lng: number } | null): string {
+function generateMapHTML(selectedCoords: { lat: number; lng: number } | null, placeName?: string): string {
   const centerLat = selectedCoords?.lat || 20;
   const centerLng = selectedCoords?.lng || 0;
 
@@ -279,6 +244,20 @@ function generateMapHTML(selectedCoords: { lat: number; lng: number } | null): s
       <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         html, body, #map { width: 100%; height: 100%; }
+        .custom-popup {
+          font-size: 14px;
+          font-weight: 600;
+          color: #1976d2;
+        }
+        .leaflet-popup-content-wrapper {
+          background: rgba(255, 255, 255, 0.95);
+          border-radius: 8px;
+          box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+          padding: 8px 12px;
+        }
+        .leaflet-popup-content {
+          margin: 0;
+        }
       </style>
     </head>
     <body>
@@ -289,32 +268,40 @@ function generateMapHTML(selectedCoords: { lat: number; lng: number } | null): s
         
         function initMap() {
           map = L.map('map', {
-            zoomControl: true,
-            attributionControl: true
+            zoomControl: false,
+            attributionControl: false
           }).setView([${centerLat}, ${centerLng}], ${selectedCoords ? '13' : '2'});
           
           // Satellite layer (Esri World Imagery - free, high quality)
-          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-            attribution: '© <a href="https://www.esri.com/">Esri</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+          const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: '',
             maxZoom: 19
           }).addTo(map);
+          
+          // Add labels overlay (OpenStreetMap labels) to show place names, countries, cities
+          const labelsLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '',
+            maxZoom: 19,
+            opacity: 0.5
+          }).addTo(map);
 
-          // Custom marker with better styling
+          // Small, better marker
           const customIcon = L.divIcon({
             className: 'custom-marker',
-            html: '<div style="background: #1976d2; width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3);"></div><div style="position: absolute; top: 6px; left: 6px; width: 12px; height: 12px; background: white; border-radius: 50%; transform: rotate(45deg);"></div>',
-            iconSize: [30, 30],
-            iconAnchor: [15, 30],
-            popupAnchor: [0, -30]
+            html: '<div style="background: #1976d2; width: 20px; height: 20px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.4);"></div>',
+            iconSize: [20, 20],
+            iconAnchor: [10, 10],
+            popupAnchor: [0, -10]
           });
 
           marker = L.marker([${centerLat}, ${centerLng}], { 
             draggable: true,
             icon: customIcon
           })
-            .addTo(map)
+            .addTo(map)${placeName ? `.bindPopup('<b>${placeName.replace(/'/g, "\\'")}</b>', { closeButton: false, className: 'custom-popup', autoClose: false, closeOnClick: false }).openPopup()` : ''}
             .on('dragend', function(e) {
               const pos = marker.getLatLng();
+              ${placeName ? `marker.bindPopup('<b>${placeName.replace(/'/g, "\\'")}</b>', { closeButton: false, className: 'custom-popup', autoClose: false, closeOnClick: false }).openPopup();` : ''}
               window.ReactNativeWebView.postMessage(JSON.stringify({
                 type: 'mapClick',
                 lat: pos.lat,
@@ -326,6 +313,7 @@ function generateMapHTML(selectedCoords: { lat: number; lng: number } | null): s
             const lat = e.latlng.lat;
             const lng = e.latlng.lng;
             marker.setLatLng([lat, lng]);
+            ${placeName ? `marker.bindPopup('<b>${placeName.replace(/'/g, "\\'")}</b>', { closeButton: false, className: 'custom-popup', autoClose: false, closeOnClick: false }).openPopup();` : ''}
             window.ReactNativeWebView.postMessage(JSON.stringify({
               type: 'mapClick',
               lat: lat,
@@ -343,7 +331,8 @@ function generateMapHTML(selectedCoords: { lat: number; lng: number } | null): s
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: 16,
+    flex: 1,
+    width: '100%',
   },
   searchContainer: {
     flexDirection: 'row',
@@ -393,10 +382,8 @@ const styles = StyleSheet.create({
   },
   map: {
     width: '100%',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-    backgroundColor: '#f5f5f5',
+    height: '100%',
+    backgroundColor: '#424242',
   },
   hint: {
     fontSize: 12,
@@ -424,5 +411,29 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#9e9e9e',
     textAlign: 'center',
+  },
+  locationLoadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+  },
+  locationLoadingContainer: {
+    backgroundColor: '#424242',
+    borderRadius: 12,
+    padding: 20,
+    alignItems: 'center',
+    minWidth: 150,
+  },
+  locationLoadingText: {
+    marginTop: 12,
+    fontSize: 14,
+    color: '#fff',
+    fontWeight: '500',
   },
 });

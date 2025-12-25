@@ -14,6 +14,7 @@ import AddExpenseScreen from '@screens/AddExpenseScreen';
 import TripSettingsScreen from '@screens/TripSettingsScreen';
 import AuthScreen from '@screens/AuthScreen';
 import ProfileScreen from '@screens/ProfileScreen';
+import PlaceDetailScreen from '@screens/PlaceDetailScreen';
 
 // Icons (using vector icons)
 import Icon from 'react-native-vector-icons/MaterialIcons';
@@ -22,9 +23,10 @@ export type RootStackParamList = {
   Main: undefined;
   TripDetail: { tripId: string };
   NewTrip: undefined;
-  AddPlace: { tripId: string };
+  AddPlace: { tripId: string; afterPlaceId?: string };
   AddExpense: { tripId: string; placeId?: string };
   TripSettings: { tripId: string };
+  PlaceDetail: { tripId: string; placeId: string };
   Auth: undefined;
 };
 
@@ -106,7 +108,7 @@ export default function AppNavigator() {
         <Stack.Screen
           name="TripDetail"
           component={TripDetailScreen}
-          options={{ headerShown: true, title: 'Trip Details' }}
+          options={{ headerShown: false }}
         />
         <Stack.Screen
           name="Auth"
@@ -119,12 +121,12 @@ export default function AppNavigator() {
             <Stack.Screen
               name="NewTrip"
               component={NewTripScreen}
-              options={{ headerShown: true, title: 'New Trip' }}
+              options={{ headerShown: false }}
             />
             <Stack.Screen
               name="AddPlace"
               component={AddPlaceScreen}
-              options={{ headerShown: true, title: 'Add Step' }}
+              options={{ headerShown: false }}
             />
             <Stack.Screen
               name="AddExpense"
@@ -134,7 +136,12 @@ export default function AppNavigator() {
             <Stack.Screen
               name="TripSettings"
               component={TripSettingsScreen}
-              options={{ headerShown: true, title: 'Trip Settings' }}
+              options={{ headerShown: false }}
+            />
+            <Stack.Screen
+              name="PlaceDetail"
+              component={PlaceDetailScreen}
+              options={{ headerShown: false }}
             />
           </>
         )}

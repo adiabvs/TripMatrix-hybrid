@@ -182,7 +182,7 @@ export default function ParticipantSelector({
           style={styles.addGuestButton}
           onPress={() => setShowGuestForm(true)}
         >
-          <Icon name="person-add" size={20} color="#757575" />
+          <Icon name="person-add" size={20} color="#9e9e9e" />
           <Text style={styles.addGuestText}>Add Guest</Text>
         </TouchableOpacity>
       )}
@@ -289,7 +289,6 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#212121',
     marginBottom: 8,
   },
   searchContainer: {
@@ -304,7 +303,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingVertical: 10,
     fontSize: 14,
-    color: '#212121',
+    color: '#fff',
     borderWidth: 0,
     borderBottomWidth: 1,
     borderBottomColor: '#616161', // Light grey bottom border
@@ -314,10 +313,10 @@ const styles = StyleSheet.create({
   },
   searchResults: {
     maxHeight: 200,
-    backgroundColor: '#fff',
+    backgroundColor: '#616161',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#e0e0e0',
+    borderColor: '#757575',
     marginBottom: 8,
   },
   searchResultsList: {
@@ -328,7 +327,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#f5f5f5',
+    borderBottomColor: '#757575',
   },
   avatar: {
     width: 32,
@@ -356,11 +355,11 @@ const styles = StyleSheet.create({
   userName: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#212121',
+    color: '#fff',
   },
   userEmail: {
     fontSize: 12,
-    color: '#757575',
+    color: '#9e9e9e',
   },
   addGuestButton: {
     flexDirection: 'row',
@@ -369,17 +368,17 @@ const styles = StyleSheet.create({
     padding: 12,
     borderWidth: 2,
     borderStyle: 'dashed',
-    borderColor: '#e0e0e0',
+    borderColor: '#616161',
     borderRadius: 8,
     marginBottom: 8,
     gap: 8,
   },
   addGuestText: {
     fontSize: 14,
-    color: '#757575',
+    color: '#9e9e9e',
   },
   guestForm: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: 'transparent',
     padding: 12,
     borderRadius: 8,
     marginBottom: 8,
@@ -390,7 +389,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingVertical: 10,
     fontSize: 14,
-    color: '#212121',
+    color: '#fff',
     marginBottom: 8,
     borderWidth: 0,
     borderBottomWidth: 1,
@@ -421,7 +420,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cancelButtonText: {
-    color: '#757575',
+    color: '#9e9e9e',
     fontSize: 14,
   },
   participantsList: {
@@ -430,7 +429,7 @@ const styles = StyleSheet.create({
   participantsLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#212121',
+    color: '#fff',
     marginBottom: 8,
   },
   participantItem: {
@@ -438,9 +437,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: 12,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: 'transparent',
     borderRadius: 8,
     marginBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#616161',
   },
   participantInfo: {
     flexDirection: 'row',
@@ -453,15 +454,15 @@ const styles = StyleSheet.create({
   participantName: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#212121',
+    color: '#fff',
   },
   participantEmail: {
     fontSize: 12,
-    color: '#757575',
+    color: '#9e9e9e',
   },
   guestLabel: {
     fontSize: 12,
-    color: '#757575',
+    color: '#9e9e9e',
     fontStyle: 'italic',
   },
   removeButton: {

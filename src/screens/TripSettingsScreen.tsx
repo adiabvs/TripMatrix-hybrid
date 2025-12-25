@@ -140,11 +140,20 @@ export default function TripSettingsScreen() {
   }
 
   return (
-    <ScrollView style={styles.container}>
+    <View style={styles.container}>
+      {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>Trip Settings</Text>
-        <Text style={styles.subtitle}>{trip.title}</Text>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+        >
+          <Icon name="arrow-back" size={20} color="#fff" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Trip Settings</Text>
+        <View style={{ width: 40 }} />
       </View>
+
+      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Cover Image</Text>
@@ -269,42 +278,51 @@ export default function TripSettingsScreen() {
           <Text style={styles.cancelButtonText}>Cancel</Text>
         </TouchableOpacity>
       </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#424242',
   },
   header: {
-    backgroundColor: '#fff',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
+    backgroundColor: '#424242',
   },
-  title: {
-    fontSize: 24,
-    fontWeight: '600',
-    color: '#212121',
-    marginBottom: 4,
+  backButton: {
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'transparent',
   },
-  subtitle: {
+  headerTitle: {
     fontSize: 14,
-    color: '#757575',
+    fontWeight: '600',
+    color: '#fff',
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 16,
+    paddingBottom: 32,
   },
   section: {
-    backgroundColor: '#fff',
-    padding: 16,
-    marginTop: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    marginBottom: 24,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#212121',
+    color: '#bdbdbd',
     marginBottom: 16,
   },
   coverImageContainer: {
@@ -330,7 +348,7 @@ const styles = StyleSheet.create({
   coverImagePlaceholder: {
     width: '100%',
     height: 200,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#616161',
     borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
@@ -345,8 +363,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 12,
-    borderWidth: 1,
-    borderColor: '#1976d2',
+    backgroundColor: '#616161',
     borderRadius: 8,
     gap: 8,
   },
@@ -366,14 +383,14 @@ const styles = StyleSheet.create({
     marginRight: 16,
   },
   settingLabel: {
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#212121',
+    color: '#bdbdbd',
     marginBottom: 4,
   },
   settingDescription: {
     fontSize: 12,
-    color: '#757575',
+    color: '#9e9e9e',
   },
   settingGroup: {
     marginBottom: 24,
@@ -401,11 +418,11 @@ const styles = StyleSheet.create({
   },
   radioLabel: {
     fontSize: 14,
-    color: '#212121',
+    color: '#fff',
   },
   actions: {
-    padding: 16,
     gap: 12,
+    marginTop: 8,
   },
   button: {
     padding: 14,
@@ -417,24 +434,25 @@ const styles = StyleSheet.create({
   },
   saveButtonText: {
     color: '#fff',
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '600',
   },
   cancelButton: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#616161',
     borderWidth: 1,
-    borderColor: '#e0e0e0',
+    borderColor: '#616161',
   },
   cancelButtonText: {
-    color: '#757575',
-    fontSize: 16,
+    color: '#fff',
+    fontSize: 14,
   },
   errorText: {
     fontSize: 16,
-    color: '#d32f2f',
+    color: '#f44336',
     textAlign: 'center',
     marginTop: 40,
   },
 });
+
 
 
